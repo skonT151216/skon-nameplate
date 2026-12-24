@@ -75,15 +75,15 @@ jobs:
           PYTHONUTF8: "1"
         run: |
           # 대기열을 멈춰 두고 인쇄해, 프린터에 넘어가는 용지 설정이 표준 A4인지 본다
-          $pr = Get-CimInstance Win32_Printer -Filter "Name='NPTest'"
-          if ($pr) { Invoke-CimMethod $pr Pause | Out-Null }
+          $pr = Get-Printer -Name NPTest -ErrorAction SilentlyContinue
+          if ($pr) { "대기열 멈춤: $(& ./build/jobs.ps1 -Printer NPTest -Action pause)" }
           $p = Start-Process "$env:LOCALAPPDATA\Programs\SkonNameplate\Nameplate.exe" -ArgumentList "--selftest","C:\nptest" -Wait -PassThru
           Get-Content C:\nptest\result.json -Encoding utf8
           if ($p.ExitCode -ne 0) { throw "자체 시험 실패" }
           if ($pr) {
             $jobs = @(& ./build/jobs.ps1 -Printer NPTest); $jobs
             if (-not $jobs -or $jobs[-1] -notmatch 'paper=9 .*customSize=False') { throw "용지가 표준 A4로 전달되지 않음" }
-            Invoke-CimMethod $pr Resume | Out-Null
+            "대기열 풀기: $(& ./build/jobs.ps1 -Printer NPTest -Action resume)"
             for ($i = 0; $i -lt 60 -and (Get-PrintJob -PrinterName NPTest); $i++) { Start-Sleep 1 }
           }
           python build/measure.py C:\nptest\pdf.pdf
