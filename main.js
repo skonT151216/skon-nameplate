@@ -1,6 +1,8 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
 const fs = require('fs'), path = require('path'), fonts = require('./fonts'), updater = require('./updater');
 let win, fontList = [];
+// 접속 정보(User-Agent)에 한글 프로그램 이름이 섞이면 GitHub 내려받기 서버가 HTTP 400으로 거절한다
+app.userAgentFallback = `SkonNameplate/${app.getVersion()}`;
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 const store = () => path.join(app.getPath('userData'), 'data.json');
