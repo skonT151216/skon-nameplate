@@ -19,8 +19,15 @@ async function latest() {
     log('api ' + r.status);
   } catch (e) { log('api ' + e.message); }
   // 학교처럼 여러 PC가 인터넷 주소 하나를 같이 쓰면 API가 막힐 수 있어, 릴리스 페이지 주소에서 버전을 읽는다
-  const r = await net.fetch(`https://github.com/${REPO}/releases/latest`, { signal: sig() });
-  const m = /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(r.url); if (!r.ok || !m) throw new Error('page ' + r.status + ' ' + r.url);
+  const to = await new Promise((ok, no) => {
+    const q = net.request({ url: `https://github.com/${REPO}/releases/latest`, redirect: 'manual' });
+    const t = setTimeout(() => { no(new Error('page timeout')); q.abort(); }, 15000);
+    q.on('redirect', (_s, _m, u) => { clearTimeout(t); ok(u); q.abort(); });
+    q.on('response', r => { clearTimeout(t); no(new Error('page ' + r.statusCode)); });
+    q.on('error', e => { clearTimeout(t); no(e); });
+    q.end();
+  });
+  const m = /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(to); if (!m) throw new Error('page ' + to);
   const name = `Nameplate-Setup-${m[1]}.exe`;
   return { tag_name: 'v' + m[1], body: '', assets: [{ name, browser_download_url: `https://github.com/${REPO}/releases/download/v${m[1]}/${name}` }] };
 }
