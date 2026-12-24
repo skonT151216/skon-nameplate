@@ -30,8 +30,9 @@ ipcMain.handle('pickFont', async () => {
 });
 ipcMain.handle('printers', async () => (await win.webContents.getPrintersAsync()).map(p => ({ name: p.name, label: p.displayName || p.name, def: !!p.isDefault })));
 ipcMain.handle('print', (_e, o) => new Promise(res => {
+  // 창 없이 바로 보내면(silent) 학교 복합기에서 작업이 '알 수 없는 상태'로 멈춘다. 늘 윈도우 인쇄 창을 거치고, silent는 자동 시험에서만 쓴다.
   // 여백 없음 + 100% 배율 고정: 프린터 설정이 크기를 바꾸지 못하게 한다
-  win.webContents.print({ silent: !o.dialog, deviceName: o.printer || undefined, copies: o.copies || 1, printBackground: true, color: true,
+  win.webContents.print({ silent: !!o.silent, deviceName: o.printer || undefined, printBackground: true, color: true,
     landscape: false, margins: { marginType: 'none' }, scaleFactor: 100, mediaSize: A4 }, (ok, why) => res({ ok, why }));
 }));
 ipcMain.handle('pdf', async (_e, name) => {

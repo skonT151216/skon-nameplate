@@ -51,7 +51,7 @@ function render() {
   }
   $('pages').replaceChildren(...out);
   $('count').textContent = ps.length ? `${ps.length}명 · A4 ${out.length}장` : '';
-  for (const b of ['print', 'first', 'dialog', 'pdf']) $(b).disabled = dim;
+  for (const b of ['print', 'first', 'pdf']) $(b).disabled = dim;
   $('calState').textContent = S.sx === 1 && S.sy === 1 ? '지금은 보정하지 않습니다.' : `보정 중: 가로 ${(S.sx * 100).toFixed(1)}%, 세로 ${(S.sy * 100).toFixed(1)}%`;
   clearTimeout(saveT); saveT = setTimeout(() => api.save(S), 400);
 }
@@ -87,13 +87,13 @@ function drawColors() {
 }
 function fill() { for (const k of ['title', 'names', 'per', 'titlePt', 'namePt', 'w', 'h', 'th']) $(k).value = S[k]; }
 async function doPrint(o) {
-  msg('프린터로 보내는 중입니다.'); $('print').disabled = true;
+  msg('인쇄 창에서 프린터를 확인하고 [인쇄]를 누르세요.'); $('print').disabled = $('first').disabled = true;
   document.body.classList.toggle('first', !!o.first);
-  const r = await api.print({ printer: S.printer, copies: +$('copies').value || 1, ...o });
-  document.body.classList.remove('first'); $('print').disabled = false;
-  if (r.ok) { remember(); msg('인쇄를 보냈습니다. 종이가 안 나오면 [인쇄 창 열기]로 다시 해 보세요.'); }
+  const r = await api.print({ printer: S.printer, ...o });
+  document.body.classList.remove('first'); $('print').disabled = $('first').disabled = !people().length;
+  if (r.ok) { remember(); msg('인쇄를 보냈습니다.'); }
   else if (/cancel/i.test(r.why || '')) msg('인쇄를 취소했습니다.');
-  else msg('인쇄하지 못했습니다. 프린터가 켜져 있는지 확인하거나 [인쇄 창 열기]를 눌러 보세요.', true);
+  else msg('인쇄하지 못했습니다. 프린터가 켜져 있는지 확인해 주세요.', true);
 }
 (async () => {
   const d = await api.load(); if (d) S = { ...DEF, ...d };
@@ -121,7 +121,7 @@ async function doPrint(o) {
   };
   $('clearCal').onclick = () => { S.sx = S.sy = 1; msg('보정을 지웠습니다.'); render(); };
   $('printer').onchange = e => { S.printer = e.target.value; render(); };
-  $('print').onclick = () => doPrint({}); $('first').onclick = () => doPrint({ first: true, copies: 1 }); $('dialog').onclick = () => doPrint({ dialog: true });
+  $('print').onclick = () => doPrint({}); $('first').onclick = () => doPrint({ first: true });
   $('pdf').onclick = async () => { const r = await api.pdf(`명패 ${S.title}`); if (r.ok) { remember(); msg('PDF를 저장했습니다.'); } else if (r.error) msg(r.error, true); };
   const ps = await api.printers();
   $('printer').replaceChildren(...(ps.length ? ps.map(p => new Option(p.label, p.name)) : [new Option('설치된 프린터 없음', '')]));

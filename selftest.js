@@ -14,14 +14,20 @@ exports.run = async (win, dir) => {
     R.pages = await x(`document.querySelectorAll('.page').length`);
     fs.writeFileSync(path.join(dir, 'screen.png'), (await win.webContents.capturePage()).toPNG());
     fs.writeFileSync(path.join(dir, 'pdf.pdf'), await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } }));
-    if (process.env.NP_PRINTER) { R.print = await x(`api.print({printer:${JSON.stringify(process.env.NP_PRINTER)}})`); await wait(8000); }
+    if (process.env.NP_PRINTER) { R.print = await x(`api.print({silent:true,printer:${JSON.stringify(process.env.NP_PRINTER)}})`); await wait(8000); }
     // 앞뒤용: 한 사람당 A4 한 장, 그 안에는 같은 이름 두 개만
     await x(`$('per').value='2';$('per').onchange({target:$('per')})`); await wait(500);
     R.both = await x(`[...document.querySelectorAll('.page')].map(p=>[...p.querySelectorAll('text')].map(t=>t.textContent).filter(t=>t!==S.title))`);
     fs.writeFileSync(path.join(dir, 'both.png'), (await win.webContents.capturePage()).toPNG());
     fs.writeFileSync(path.join(dir, 'both.pdf'), await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } }));
     R.bothOk = R.both.length === 4 && R.both.every(p => p.length === 2 && p[0] === p[1]);
-    R.ok = R.pages === 2 && R.fonts > 0 && R.bothOk;
+    // 첫 장만 인쇄: 한 쪽만 나와야 한다
+    await x(`document.body.classList.add('first')`);
+    fs.writeFileSync(path.join(dir, 'first.pdf'), await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } }));
+    await x(`document.body.classList.remove('first')`);
+    // 단추가 창 없이 바로 보내지 않는지 확인
+    R.dialogOnly = !/silent/.test(await x('doPrint.toString()'));
+    R.ok = R.dialogOnly && R.pages === 2 && R.fonts > 0 && R.bothOk;
   } catch (e) { R.ok = false; R.error = String(e && e.stack || e); }
   fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify(R, null, 1));
   app.exit(R.ok ? 0 : 1);

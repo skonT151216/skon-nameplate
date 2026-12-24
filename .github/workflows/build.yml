@@ -86,6 +86,8 @@ jobs:
             "대기열 풀기: $(& ./build/jobs.ps1 -Printer NPTest -Action resume)"
             for ($i = 0; $i -lt 60 -and (Get-PrintJob -PrinterName NPTest); $i++) { Start-Sleep 1 }
           }
+          python -c "import pypdfium2 as p,sys; n=len(p.PdfDocument(r'C:\nptest\first.pdf')); print('첫 장만:',n,'쪽'); sys.exit(n!=1)"
+          if ($LASTEXITCODE -ne 0) { throw "첫 장만 인쇄가 한 쪽이 아님" }
           python build/measure.py C:\nptest\pdf.pdf
           if ($LASTEXITCODE -ne 0) { throw "PDF 크기가 다름" }
           if (Test-Path C:\nptest\printed.pdf) {

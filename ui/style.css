@@ -13,7 +13,7 @@ input,select,textarea,button{font:inherit;color:inherit}
 input,select,textarea{width:100%;border:1px solid #b4c1bc;border-radius:6px;padding:7px 9px;background:#fff}
 textarea{height:176px;resize:vertical;line-height:1.7}
 :focus-visible{outline:2px solid var(--key);outline-offset:1px}
-.row{display:flex;gap:10px;align-items:flex-end}.copies{flex:0 0 70px}
+.row{display:flex;gap:10px;align-items:flex-end}
 button{border:1px solid #b4c1bc;border-radius:6px;background:#fff;padding:7px 10px;cursor:pointer;white-space:nowrap}
 button:hover{background:#f1f5f3}.row>button{flex:1}.three button{font-size:13px;padding:7px 4px}
 button:disabled{opacity:.45;cursor:default}
