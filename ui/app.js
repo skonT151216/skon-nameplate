@@ -39,8 +39,9 @@ function card(x, y, name, dim) {
 }
 function render() {
   const ps = people(), list = ps.flatMap(p => Array(S.per).fill(p)), dim = !list.length;
-  const n = Math.max(1, Math.floor((PAGE.h - PAGE.top - 5 + PAGE.gap) / (S.h + PAGE.gap)));
-  const items = dim ? ['이름 직위'] : list, out = [];
+  const max = Math.max(1, Math.floor((PAGE.h - PAGE.top - 5 + PAGE.gap) / (S.h + PAGE.gap)));
+  const n = S.per === 2 ? Math.min(2, max) : max; // 앞뒤용은 한 사람의 앞뒤만 A4 한 장에 담는다
+  const items = dim ? Array(S.per).fill('이름 직위') : list, out = [];
   for (let i = 0; i < items.length; i += n) {
     const svg = el('svg', { viewBox: `0 0 ${PAGE.w} ${PAGE.h}` });
     if (S.color) { const d = el('defs'), gr = el('linearGradient', { id: 'grad', x1: 0, y1: 0, x2: 0, y2: 1 }); gr.append(el('stop', { offset: 0, 'stop-color': light(S.color) }), el('stop', { offset: 1, 'stop-color': S.color })); d.append(gr); svg.append(d); }
