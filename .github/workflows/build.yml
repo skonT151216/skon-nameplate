@@ -98,6 +98,9 @@ jobs:
             $new = Get-CimInstance Win32_Process -Filter "Name='Nameplate.exe'" | Where-Object { $_.ProcessId -ne $old -and $_.CommandLine -notmatch '--type=|--updatetest' }
             $ok = (Test-Path "$d\LICENSE.electron.txt") -and $new
           }
+          Get-ChildItem "$env:APPDATA" -Recurse -Filter update.log -Depth 2 | Get-Content -Encoding utf8
+          "파일 되살아남: $(Test-Path "$d\LICENSE.electron.txt")"
+          Get-CimInstance Win32_Process | Where-Object Name -match 'Nameplate' | Format-List ProcessId, CommandLine
           if (-not $ok) { throw "자동 업데이트 실패" }
           "업데이트 뒤 다시 열림 확인: $($rel.tag_name)"
 
