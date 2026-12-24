@@ -1,0 +1,53 @@
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const fs = require('fs'), path = require('path'), fonts = require('./fonts'), updater = require('./updater');
+let win, fontList = [];
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+const store = () => path.join(app.getPath('userData'), 'data.json');
+const A4 = { width: 210000, height: 297000 };
+
+function create() {
+  Menu.setApplicationMenu(null);
+  win = new BrowserWindow({ width: 1240, height: 860, minWidth: 940, minHeight: 620, show: false, title: '명패 만들기', backgroundColor: '#e9eceb',
+    icon: path.join(__dirname, 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });
+  win.once('ready-to-show', () => win.show());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', e => e.preventDefault());
+  win.loadFile(path.join(__dirname, 'ui', 'index.html'));
+}
+ipcMain.handle('version', () => app.getVersion());
+ipcMain.handle('load', () => { try { return JSON.parse(fs.readFileSync(store(), 'utf8')); } catch { return null; } });
+ipcMain.handle('save', (_e, d) => { const t = store() + '.tmp'; fs.writeFileSync(t, JSON.stringify(d)); fs.renameSync(t, store()); });
+ipcMain.handle('fonts', async (_e, extra) => { fontList = await fonts.list(extra || []); return fontList.map(f => f.family); });
+ipcMain.handle('fontBytes', async (_e, fam) => { const f = fontList.find(x => x.family === fam); return f ? fonts.bytes(f) : null; });
+ipcMain.handle('pickFont', async () => {
+  const r = await dialog.showOpenDialog(win, { title: '글꼴 파일 선택', filters: [{ name: '글꼴 파일', extensions: ['ttf', 'otf', 'ttc'] }], properties: ['openFile'] });
+  if (r.canceled) return null;
+  try { const i = await fonts.info(r.filePaths[0]); return i.length ? { file: r.filePaths[0], family: i[0].family } : { error: '한글이 들어 있는 글꼴이 아닙니다.' }; }
+  catch { return { error: '글꼴 파일을 읽을 수 없습니다.' }; }
+});
+ipcMain.handle('printers', async () => (await win.webContents.getPrintersAsync()).map(p => ({ name: p.name, label: p.displayName || p.name, def: !!p.isDefault })));
+ipcMain.handle('print', (_e, o) => new Promise(res => {
+  // 여백 없음 + 100% 배율 고정: 프린터 설정이 크기를 바꾸지 못하게 한다
+  win.webContents.print({ silent: !o.dialog, deviceName: o.printer || undefined, copies: o.copies || 1, printBackground: true, color: true,
+    landscape: false, margins: { marginType: 'none' }, scaleFactor: 100, pageSize: A4 }, (ok, why) => res({ ok, why }));
+}));
+ipcMain.handle('pdf', async (_e, name) => {
+  let file = process.env.NP_TEST_PDF;
+  if (!file) {
+    const r = await dialog.showSaveDialog(win, { title: 'PDF로 저장', defaultPath: path.join(app.getPath('documents'), name.replace(/[\\/:*?"<>|]/g, ' ').trim() + '.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (r.canceled) return { canceled: true }; file = r.filePath;
+  }
+  try {
+    fs.writeFileSync(file, await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } }));
+    if (!process.env.NP_TEST_PDF) shell.showItemInFolder(file);
+    return { ok: true };
+  } catch (e) { return { error: e.code === 'EBUSY' || e.code === 'EPERM' ? '같은 이름의 PDF가 열려 있습니다. 닫고 다시 저장해 주세요.' : e.message }; }
+});
+ipcMain.handle('update', (_e, manual) => updater.check(win, !!manual));
+app.whenReady().then(() => {
+  create();
+  const i = process.argv.indexOf('--selftest');
+  if (i > 0) require('./selftest').run(win, process.argv[i + 1]);
+});
+app.on('window-all-closed', () => app.quit());

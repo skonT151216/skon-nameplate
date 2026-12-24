@@ -1,0 +1,113 @@
+name: 설치 파일 만들기
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "새 버전 번호 (예: 1.1.1). 적으면 배포되어 자동 업데이트됩니다. 비우면 시험 빌드만."
+        required: false
+      notes:
+        description: "바뀐 점 (업데이트 안내 창에 보입니다)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 버전 정하기
+        id: ver
+        shell: pwsh
+        env:
+          IN: ${{ github.event.inputs.version }}
+        run: |
+          $v = "$env:IN".Trim().TrimStart("v")
+          if ($v) {
+            if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "버전은 1.2.3 처럼 적어 주세요: $v" }
+            npm version $v --no-git-tag-version --allow-same-version
+            "release=true" >> $env:GITHUB_OUTPUT
+          } else { $v = (node -p "require('./package.json').version"); "release=false" >> $env:GITHUB_OUTPUT }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: 준비
+        shell: pwsh
+        run: |
+          npm ci
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          pip install pypdfium2 numpy pillow
+
+      - name: 설치 파일 만들기
+        run: npm run dist
+
+      - name: 시험 - 설치
+        shell: pwsh
+        run: |
+          Start-Process "dist\Nameplate-Setup-${{ steps.ver.outputs.version }}.exe" -ArgumentList "/S" -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\SkonNameplate\Nameplate.exe"
+          if (-not (Test-Path $exe)) { throw "설치되지 않음" }
+          (Get-Item $exe).VersionInfo | Format-List ProductName, ProductVersion
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\명패 만들기.lnk")) { throw "바로가기 없음" }
+
+      - name: 시험용 프린터 준비
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory C:\nptest -Force | Out-Null
+          Add-PrinterDriver -Name "Microsoft Print To PDF"
+          Add-PrinterPort -Name "C:\nptest\printed.pdf"
+          Add-Printer -Name "NPTest" -DriverName "Microsoft Print To PDF" -PortName "C:\nptest\printed.pdf"
+          "NP_PRINTER=NPTest" >> $env:GITHUB_ENV
+
+      - name: 시험 - 실행과 크기
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          $p = Start-Process "$env:LOCALAPPDATA\Programs\SkonNameplate\Nameplate.exe" -ArgumentList "--selftest","C:\nptest" -Wait -PassThru
+          Get-Content C:\nptest\result.json -Encoding utf8
+          if ($p.ExitCode -ne 0) { throw "자체 시험 실패" }
+          python build/measure.py C:\nptest\pdf.pdf
+          if ($LASTEXITCODE -ne 0) { throw "PDF 크기가 다름" }
+          if (Test-Path C:\nptest\printed.pdf) {
+            python build/measure.py C:\nptest\printed.pdf
+            if ($LASTEXITCODE -ne 0) { throw "인쇄 크기가 다름" }
+          } else { "::warning::인쇄 시험은 건너뜀" }
+
+      - name: 시험 - 제거
+        shell: pwsh
+        run: |
+          $d = "$env:LOCALAPPDATA\Programs\SkonNameplate"
+          Start-Process "$d\Uninstall.exe" -ArgumentList "/S" -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path "$d\Nameplate.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$d\Nameplate.exe") { throw "제거되지 않음" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-result
+          path: C:\nptest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nameplate-Setup-${{ steps.ver.outputs.version }}
+          path: dist/Nameplate-Setup-*.exe
+
+      - name: 릴리스에 올리기 (자동 업데이트 배포)
+        if: steps.ver.outputs.release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: 명패 만들기 ${{ steps.ver.outputs.version }}
+          body: ${{ github.event.inputs.notes || '개선 사항을 반영했습니다.' }}
+          files: dist/Nameplate-Setup-*.exe
+          make_latest: true

@@ -1,0 +1,41 @@
+{
+  "name": "skon-nameplate",
+  "productName": "명패 만들기",
+  "version": "1.1.0",
+  "description": "행사 명패를 정확한 크기로 만들어 인쇄하는 프로그램",
+  "author": "SKON",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win dir --x64 --publish never && node build/dist.js"
+  },
+  "build": {
+    "appId": "com.skon.nameplate",
+    "electronLanguages": [
+      "ko",
+      "en-US"
+    ],
+    "files": [
+      "*.js",
+      "ui/**",
+      "build/icon.png"
+    ],
+    "afterPack": "./build/afterPack.js",
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "executableName": "Nameplate"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "resedit": "^3.1.1"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/skonT151216/skon-nameplate.git"
+  }
+}

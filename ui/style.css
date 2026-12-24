@@ -1,0 +1,38 @@
+@page{size:210mm 297mm;margin:0}
+*{box-sizing:border-box}
+:root{--ink:#1c2925;--sub:#5a6b65;--line:#cfd8d4;--key:#12694b}
+html,body{margin:0;height:100%}
+body{display:flex;font:14px/1.5 "Malgun Gothic","맑은 고딕","Noto Sans CJK KR",sans-serif;color:var(--ink);background:#e9eceb}
+aside{width:372px;flex:none;height:100vh;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.scroll{flex:1;overflow:auto;padding:20px 20px 8px;display:flex;flex-direction:column;gap:14px}
+footer{border-top:1px solid var(--line);padding:14px 20px 16px;display:flex;flex-direction:column;gap:10px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.scroll>.f{flex:none}
+.f>span{font-size:13px;color:var(--sub)}.f em{font-style:normal;color:var(--key);font-weight:700;margin-left:4px}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{width:100%;border:1px solid #b4c1bc;border-radius:6px;padding:7px 9px;background:#fff}
+textarea{height:176px;resize:vertical;line-height:1.7}
+:focus-visible{outline:2px solid var(--key);outline-offset:1px}
+.row{display:flex;gap:10px;align-items:flex-end}.copies{flex:0 0 70px}
+button{border:1px solid #b4c1bc;border-radius:6px;background:#fff;padding:7px 10px;cursor:pointer;white-space:nowrap}
+button:hover{background:#f1f5f3}.row>button{flex:1}.three button{font-size:13px;padding:7px 4px}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--key);border-color:var(--key);color:#fff;font-size:16px;font-weight:700;padding:11px}.primary:hover{background:#0d543c}
+.link{border:0;background:none;padding:0;color:var(--key);text-decoration:underline;font-size:13px;align-self:flex-start}.link:hover{background:none}
+details{border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer;font-weight:700}
+details[open]>*:not(summary){margin-top:10px}details p{margin:0;font-size:13px;color:var(--sub)}
+#colors{display:flex;gap:7px;align-items:center}
+#colors button{width:32px;height:32px;padding:0;border-radius:6px}#colors button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+#colors input{width:38px;height:32px;padding:2px}
+#msg{font-size:13px;min-height:20px;color:var(--key)}#msg.bad{color:#b3261e}
+footer .ver{display:flex;justify-content:space-between;font-size:12px;color:var(--sub)}.ver .link{font-size:12px}
+main{flex:1;overflow:auto;padding:26px}
+#pages{display:flex;flex-direction:column;align-items:center;gap:22px}
+.page{width:min(100%,720px);background:#fff;box-shadow:0 1px 5px #0003;line-height:0}
+.page svg{width:100%;height:auto;display:block}
+@media print{
+  html,body{height:auto;background:#fff;display:block}aside{display:none}main{padding:0;overflow:visible;display:block}
+  #pages{display:block}.page{width:210mm;height:296.9mm;overflow:hidden;box-shadow:none;break-after:page;break-inside:avoid}
+  .page:last-child{break-after:auto}.page svg{width:210mm;height:297mm}
+  body.first .page:not(:first-child){display:none}body.first .page{break-after:auto}
+}
