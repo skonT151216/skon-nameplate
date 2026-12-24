@@ -84,6 +84,23 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "인쇄 크기가 다름" }
           } else { "::warning::인쇄 시험은 건너뜀" }
 
+      - name: 시험 - 자동 업데이트
+        shell: pwsh
+        run: |
+          try { $rel = Invoke-RestMethod "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/latest" -Headers @{ Authorization = "Bearer ${{ github.token }}" } } catch { "아직 배포된 버전이 없어 건너뜀"; exit 0 }
+          $d = "$env:LOCALAPPDATA\Programs\SkonNameplate"
+          # 파일 하나를 지워 두고, 업데이트가 새로 설치해 되살리는지 본다
+          Remove-Item "$d\LICENSE.electron.txt"
+          $old = (Start-Process "$d\Nameplate.exe" -ArgumentList "--updatetest" -PassThru).Id
+          $ok = $false
+          for ($i = 0; $i -lt 180 -and -not $ok; $i++) {
+            Start-Sleep 1
+            $new = Get-CimInstance Win32_Process -Filter "Name='Nameplate.exe'" | Where-Object { $_.ProcessId -ne $old -and $_.CommandLine -notmatch '--type=|--updatetest' }
+            $ok = (Test-Path "$d\LICENSE.electron.txt") -and $new
+          }
+          if (-not $ok) { throw "자동 업데이트 실패" }
+          "업데이트 뒤 다시 열림 확인: $($rel.tag_name)"
+
       - name: 시험 - 제거
         shell: pwsh
         run: |

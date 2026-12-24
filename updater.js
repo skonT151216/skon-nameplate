@@ -4,6 +4,9 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto'), { 
 const REPO = 'skonT151216/skon-nameplate';
 const skipFile = () => path.join(app.getPath('userData'), 'skip-version.txt');
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+// 배포 전 시험용: 옛 버전인 척하고 묻지 않고 업데이트한다
+const TEST = process.argv.includes('--updatetest');
+const current = () => TEST ? '0.0.1' : app.getVersion();
 let busy = false;
 
 async function check(win, manual) {
@@ -14,11 +17,11 @@ async function check(win, manual) {
     const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const rel = await r.json(), v = String(rel.tag_name || '').replace(/^v/, '');
-    if (!/^\d+\.\d+\.\d+$/.test(v) || !newer(v, app.getVersion())) return manual ? { text: '최신 버전을 쓰고 있습니다.' } : {};
-    if (!manual) { try { if (fs.readFileSync(skipFile(), 'utf8') === v) return {}; } catch {} }
+    if (!/^\d+\.\d+\.\d+$/.test(v) || !newer(v, current())) return manual ? { text: '최신 버전을 쓰고 있습니다.' } : {};
+    if (!manual && !TEST) { try { if (fs.readFileSync(skipFile(), 'utf8') === v) return {}; } catch {} }
     const a = (rel.assets || []).find(x => x.name === `Nameplate-Setup-${v}.exe`);
     if (!a || !a.browser_download_url.startsWith(`https://github.com/${REPO}/releases/download/`)) throw new Error('no asset');
-    const { response } = await dialog.showMessageBox(win, { type: 'info', title: '업데이트', message: `새 버전 ${v}이 있습니다. (지금 버전 ${app.getVersion()})`,
+    const { response } = TEST ? { response: 0 } : await dialog.showMessageBox(win, { type: 'info', title: '업데이트', message: `새 버전 ${v}이 있습니다. (지금 버전 ${app.getVersion()})`,
       detail: String(rel.body || '').slice(0, 1500) + '\n\n지금 업데이트하면 프로그램이 잠시 닫혔다가 다시 열립니다.', buttons: ['지금 업데이트', '나중에'], defaultId: 0, cancelId: 1, noLink: true });
     if (response !== 0) { fs.writeFileSync(skipFile(), v); return {}; }
     return await install(win, a);
