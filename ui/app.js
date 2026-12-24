@@ -91,7 +91,7 @@ async function doPrint(o) {
   document.body.classList.toggle('first', !!o.first);
   const r = await api.print({ printer: S.printer, copies: +$('copies').value || 1, ...o });
   document.body.classList.remove('first'); $('print').disabled = false;
-  if (r.ok) { remember(); msg('인쇄를 보냈습니다.'); }
+  if (r.ok) { remember(); msg('인쇄를 보냈습니다. 종이가 안 나오면 [인쇄 창 열기]로 다시 해 보세요.'); }
   else if (/cancel/i.test(r.why || '')) msg('인쇄를 취소했습니다.');
   else msg('인쇄하지 못했습니다. 프린터가 켜져 있는지 확인하거나 [인쇄 창 열기]를 눌러 보세요.', true);
 }

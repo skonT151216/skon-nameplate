@@ -4,7 +4,9 @@ let win, fontList = [];
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 const store = () => path.join(app.getPath('userData'), 'data.json');
-const A4 = { width: 210000, height: 297000 };
+// vendor_id 9 = 윈도우 표준 A4(DMPAPER_A4). 크기만 넘기면 '사용자 정의 용지'가 되어 복합기가 용지를 기다리며 멈춘다.
+const A4 = { name: 'ISO_A4', custom_display_name: 'A4', vendor_id: process.platform === 'win32' ? '9' : '', width_microns: 210000, height_microns: 297000,
+  imageable_area_left_microns: 0, imageable_area_bottom_microns: 0, imageable_area_right_microns: 210000, imageable_area_top_microns: 297000 };
 
 function create() {
   Menu.setApplicationMenu(null);
@@ -30,7 +32,7 @@ ipcMain.handle('printers', async () => (await win.webContents.getPrintersAsync()
 ipcMain.handle('print', (_e, o) => new Promise(res => {
   // 여백 없음 + 100% 배율 고정: 프린터 설정이 크기를 바꾸지 못하게 한다
   win.webContents.print({ silent: !o.dialog, deviceName: o.printer || undefined, copies: o.copies || 1, printBackground: true, color: true,
-    landscape: false, margins: { marginType: 'none' }, scaleFactor: 100, pageSize: A4 }, (ok, why) => res({ ok, why }));
+    landscape: false, margins: { marginType: 'none' }, scaleFactor: 100, mediaSize: A4 }, (ok, why) => res({ ok, why }));
 }));
 ipcMain.handle('pdf', async (_e, name) => {
   let file = process.env.NP_TEST_PDF;
