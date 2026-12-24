@@ -13,6 +13,7 @@ let busy = false;
 async function latest() {
   const sig = () => AbortSignal.timeout(15000);
   try {
+    if (TEST) throw new Error('시험: 조회가 막힌 것으로 침');
     const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' }, signal: sig() });
     if (r.ok) return await r.json();
     log('api ' + r.status);
