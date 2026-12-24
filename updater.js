@@ -49,10 +49,24 @@ async function check(win, manual) {
   } catch (e) { log('check ' + e.message); return manual ? { text: '업데이트를 확인하지 못했습니다. 인터넷 연결을 확인해 주세요.', bad: true } : {}; }
   finally { busy = false; if (!win.isDestroyed()) win.setProgressBar(-1); }
 }
+// GitHub 내려받기 서버가 가끔 거절하므로 간격을 두고 다시 시도한다
+async function download(url) {
+  let why;
+  for (let i = 0; i < 5; i++) {
+    if (i) await new Promise(r => setTimeout(r, 2000 * i));
+    try {
+      const r = await net.fetch(url, { credentials: 'omit', cache: 'no-store' });
+      if (r.ok) return r;
+      why = 'HTTP ' + r.status;
+    } catch (e) { why = e.message; }
+    log(`download try ${i + 1}: ${why}`);
+  }
+  throw new Error(why);
+}
 async function install(win, a) {
   const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'nameplate-')), file = path.join(dir, a.name);
   try {
-    const r = await net.fetch(a.browser_download_url); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const r = await download(a.browser_download_url);
     const size = a.size || +r.headers.get('content-length') || 0;
     const h = crypto.createHash('sha256'), out = await fs.promises.open(file, 'w'); let n = 0;
     try { for await (const c of r.body) { await out.write(c); h.update(c); n += c.length; if (size) win.setProgressBar(Math.min(1, n / size)); } } finally { await out.close(); }
